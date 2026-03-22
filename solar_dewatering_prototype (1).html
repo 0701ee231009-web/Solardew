@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SolarDew — Smart Dewatering Control System</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --ink:    #070c14;
+  --deep:   #0d1a2e;
+  --panel:  #111d30;
+  --card:   #162035;
+  --border: #1e3050;
+  --amber:  #f5a623;
+  --amber2: #ffcb6b;
+  --blue:   #3b9eff;
+  --blue2:  #7ec8ff;
+  --green:  #22d18a;
+  --red:    #ff4d4d;
+  --teal:   #00d4c8;
+  --purple: #9d7fff;
+  --text:   #e8f0ff;
+  --muted:  #6a85a8;
+  --mono:   'Space Mono', monospace;
+  --sans:   'Syne', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--deep); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ── Layout ── */
+.shell {
+  display: grid;
+  grid-template-rows: 56px 1fr;
+  grid-template-columns: 220px 1fr;
+  grid-template-areas: "hd hd" "nav main";
+  min-height: 100vh;
+}
+
+/* ── Header ── */
+header {
+  grid-area: hd;
+  background: var(--deep);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  gap: 16px;
+  position: sticky; top: 0; z-index: 100;
+}
+.logo {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--sans); font-weight: 800; font-size: 18px; letter-spacing: -0.5px;
+}
+.logo-icon {
+  width: 30px; height: 30px;
+  background: var(--amber);
+  clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
+  display: flex; align-items: center; justify-content: center;
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+@keyframes pulse-glow {
+  0%,100% { box-shadow: 0 0 8px var(--amber); }
+  50%      { box-shadow: 0 0 20px var(--amber), 0 0 40px #f5a62355; }
+}
+.logo span { color: var(--amber); }
+
+.header-spacer { flex: 1; }
+.hdr-stat {
+  display: flex; flex-direction: column; align-items: flex-end;
+  font-family: var(--mono); font-size: 11px;
+}
+.hdr-stat-val { font-size: 14px; font-weight: 700; color: var(--green); }
+.hdr-stat-lbl { color: var(--muted); font-size: 10px; }
+
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green);
+  animation: blink 1.6s ease-in-out infinite;
+  margin-left: 12px;
+}
+@keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+/* ── Sidebar Nav ── */
+nav {
+  grid-area: nav;
+  background: var(--deep);
+  border-right: 1px solid var(--border);
+  padding: 20px 0;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.nav-section {
+  font-size: 9px; font-family: var(--mono); color: var(--muted);
+  letter-spacing: 2px; padding: 12px 20px 4px; text-transform: uppercase;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 20px; font-size: 13px; cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: all .15s; color: var(--muted);
+}
+.nav-item:hover { background: var(--panel); color: var(--text); }
+.nav-item.active { border-left-color: var(--amber); color: var(--amber); background: #f5a62310; }
+.nav-icon { width: 16px; text-align: center; flex-shrink: 0; }
+
+/* ── Main content ── */
+main {
+  grid-area: main;
+  padding: 24px;
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 20px;
+}
+
+/* ── Section title ── */
+.section-title {
+  font-size: 11px; font-family: var(--mono); color: var(--muted);
+  letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px;
+}
+
+/* ── KPI row ── */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0,1fr));
+  gap: 12px;
+}
+.kpi {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color .2s;
+}
+.kpi:hover { border-color: var(--amber); }
+.kpi::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: var(--accent-color, var(--amber));
+}
+.kpi-lbl { font-size: 10px; color: var(--muted); font-family: var(--mono); letter-spacing: 1px; text-transform: uppercase; }
+.kpi-val { font-size: 26px; font-weight: 800; margin: 6px 0 2px; color: var(--accent-color, var(--amber)); line-height: 1; }
+.kpi-sub { font-size: 11px; color: var(--muted); }
+.kpi-trend { position: absolute; top: 14px; right: 14px; font-size: 11px; font-family: var(--mono); }
+.kpi-trend.up   { color: var(--green); }
+.kpi-trend.down { color: var(--red); }
+
+/* ── Main grid ── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+}
+.card-title {
+  font-size: 12px; font-family: var(--mono); color: var(--muted);
+  letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.card-title-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--amber);
+}
+
+/* ── 2D Scene / Schematic ── */
+#scene-canvas {
+  width: 100%; height: 320px;
+  border-radius: 8px;
+  background: #070f1e;
+  display: block;
+}
+
+/* ── Component status ── */
+.comp-list { display: flex; flex-direction: column; gap: 8px; }
+.comp-item {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.comp-item:hover { border-color: var(--amber); background: #1a2840; }
+.comp-item.active { border-color: var(--amber); }
+.comp-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.comp-name { flex: 1; font-size: 13px; font-weight: 600; }
+.comp-val { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.comp-badge {
+  font-size: 9px; font-family: var(--mono); padding: 2px 7px; border-radius: 4px; font-weight: 700;
+  letter-spacing: 1px; text-transform: uppercase;
+}
+.badge-ok   { background: #22d18a22; color: var(--green); }
+.badge-warn { background: #f5a62322; color: var(--amber); }
+.badge-off  { background: #6a85a822; color: var(--muted); }
+
+/* ── Power flow chart ── */
+#flow-canvas { width: 100%; height: 180px; display: block; }
+
+/* ── Controls ── */
+.controls { display: flex; flex-direction: column; gap: 12px; }
+.ctrl-group { }
+.ctrl-label {
+  font-size: 10px; font-family: var(--mono); color: var(--muted);
+  letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.ctrl-label span { color: var(--text); font-size: 12px; }
+input[type=range] {
+  width: 100%; accent-color: var(--amber);
+  height: 4px; cursor: pointer;
+}
+.toggle-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.toggle-btn {
+  flex: 1; padding: 8px; border-radius: 6px; border: 1px solid var(--border);
+  background: transparent; color: var(--muted); font-family: var(--sans);
+  font-size: 12px; cursor: pointer; transition: all .15s; font-weight: 600;
+}
+.toggle-btn.on { background: var(--amber); border-color: var(--amber); color: var(--ink); }
+.toggle-btn:not(.on):hover { border-color: var(--amber); color: var(--amber); }
+
+/* ── Event log ── */
+.log-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
+.log-item {
+  display: flex; gap: 10px; align-items: baseline;
+  font-family: var(--mono); font-size: 11px;
+  padding: 6px 10px; border-radius: 6px;
+  background: var(--card); border: 1px solid var(--border);
+  animation: log-in .3s ease;
+}
+@keyframes log-in { from { opacity:0; transform: translateX(-8px); } to { opacity:1; transform:none; } }
+.log-time { color: var(--muted); min-width: 60px; flex-shrink: 0; }
+.log-msg { color: var(--text); }
+.log-item.ok   .log-dot { background: var(--green); }
+.log-item.warn .log-dot { background: var(--amber); }
+.log-item.info .log-dot { background: var(--blue);  }
+.log-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink:0; margin-top: 3px; }
+
+/* ── Alarm panel ── */
+.alarm-list { display: flex; flex-direction: column; gap: 8px; }
+.alarm-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: 8px;
+  border-left: 3px solid var(--amber);
+  background: #f5a62310;
+  font-size: 12px;
+}
+.alarm-item.ok { border-color: var(--green); background: #22d18a0d; }
+.alarm-item.crit { border-color: var(--red); background: #ff4d4d10; animation: alarm-pulse 1.5s ease-in-out infinite; }
+@keyframes alarm-pulse { 0%,100% { opacity:1; } 50% { opacity:0.65; } }
+
+/* ── Donut chart ── */
+.donut-wrap { display: flex; align-items: center; gap: 20px; }
+#donut-canvas { flex-shrink: 0; }
+.donut-legend { display: flex; flex-direction: column; gap: 8px; }
+.dl-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.dl-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dl-val { font-family: var(--mono); font-weight: 700; margin-left: auto; padding-left: 8px; }
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; grid-template-areas: "hd" "main"; }
+  nav { display: none; }
+  .kpi-row { grid-template-columns: repeat(2,1fr); }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon"></div>
+    Solar<span>Dew</span>
+  </div>
+  <div style="width:1px;height:28px;background:var(--border);margin:0 8px;"></div>
+  <span style="font-size:12px;color:var(--muted);font-family:var(--mono);">Mine Site Alpha — Open Pit 3</span>
+  <div class="header-spacer"></div>
+  <div class="hdr-stat">
+    <span class="hdr-stat-val" id="hdr-eff">0%</span>
+    <span class="hdr-stat-lbl">System efficiency</span>
+  </div>
+  <div class="hdr-stat" style="margin-left:20px;">
+    <span class="hdr-stat-val" id="hdr-co2" style="color:var(--teal);">0 kg</span>
+    <span class="hdr-stat-lbl">CO₂ saved today</span>
+  </div>
+  <div class="status-dot"></div>
+  <span style="font-size:11px;font-family:var(--mono);color:var(--green);margin-left:4px;">LIVE</span>
+</header>
+
+<!-- Sidebar -->
+<nav>
+  <div class="nav-section">System</div>
+  <div class="nav-item active"><span class="nav-icon">▣</span> Dashboard</div>
+  <div class="nav-item"><span class="nav-icon">◈</span> 3D Model</div>
+  <div class="nav-item"><span class="nav-icon">◎</span> Analytics</div>
+  <div class="nav-section">Subsystems</div>
+  <div class="nav-item"><span class="nav-icon">◑</span> Solar Array</div>
+  <div class="nav-item"><span class="nav-icon">◐</span> Pump Control</div>
+  <div class="nav-item"><span class="nav-icon">◒</span> Battery / BESS</div>
+  <div class="nav-item"><span class="nav-icon">◓</span> Water Treatment</div>
+  <div class="nav-section">Ops</div>
+  <div class="nav-item"><span class="nav-icon">◆</span> Alarms</div>
+  <div class="nav-item"><span class="nav-icon">◇</span> Reports</div>
+  <div class="nav-item"><span class="nav-icon">○</span> Settings</div>
+</nav>
+
+<!-- Main -->
+<main>
+
+  <!-- KPI Row -->
+  <div>
+    <div class="section-title">Live metrics</div>
+    <div class="kpi-row">
+      <div class="kpi" style="--accent-color:var(--amber)">
+        <div class="kpi-lbl">Solar output</div>
+        <div class="kpi-val" id="k-solar">0 kW</div>
+        <div class="kpi-sub">of 240 kWp rated</div>
+        <div class="kpi-trend up" id="k-solar-t">▲ --</div>
+      </div>
+      <div class="kpi" style="--accent-color:var(--blue)">
+        <div class="kpi-lbl">Pump flow</div>
+        <div class="kpi-val" id="k-flow">0 m³/h</div>
+        <div class="kpi-sub">target: 500 m³/h</div>
+        <div class="kpi-trend up" id="k-flow-t">▲ --</div>
+      </div>
+      <div class="kpi" style="--accent-color:var(--green)">
+        <div class="kpi-lbl">Battery SoC</div>
+        <div class="kpi-val" id="k-batt">0%</div>
+        <div class="kpi-sub">100 kWh capacity</div>
+        <div class="kpi-trend" id="k-batt-t">-- --</div>
+      </div>
+      <div class="kpi" style="--accent-color:var(--teal)">
+        <div class="kpi-lbl">Water today</div>
+        <div class="kpi-val" id="k-water">0 m³</div>
+        <div class="kpi-sub">cumulative</div>
+        <div class="kpi-trend up">▲ +12%</div>
+      </div>
+      <div class="kpi" style="--accent-color:var(--purple)">
+        <div class="kpi-lbl">Pit level</div>
+        <div class="kpi-val" id="k-pit">0%</div>
+        <div class="kpi-sub">safe below 70%</div>
+        <div class="kpi-trend" id="k-pit-t">▼ --</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scene + Components -->
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title"><div class="card-title-dot"></div>Live system schematic</div>
+      <canvas id="scene-canvas"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title"><div class="card-title-dot"></div>Component status</div>
+      <div class="comp-list">
+        <div class="comp-item" id="comp-solar">
+          <div class="comp-dot" style="background:var(--amber)"></div>
+          <div class="comp-name">Solar PV Array</div>
+          <div class="comp-val" id="cv-solar">-- kW</div>
+          <span class="comp-badge badge-ok">ONLINE</span>
+        </div>
+        <div class="comp-item" id="comp-mppt">
+          <div class="comp-dot" style="background:var(--amber)"></div>
+          <div class="comp-name">MPPT Inverter</div>
+          <div class="comp-val" id="cv-mppt">-- %</div>
+          <span class="comp-badge badge-ok">ONLINE</span>
+        </div>
+        <div class="comp-item" id="comp-bess">
+          <div class="comp-dot" style="background:var(--green)"></div>
+          <div class="comp-name">BESS Battery</div>
+          <div class="comp-val" id="cv-bess">-- kWh</div>
+          <span class="comp-badge badge-ok" id="badge-bess">CHARGING</span>
+        </div>
+        <div class="comp-item" id="comp-vfd">
+          <div class="comp-dot" style="background:var(--blue)"></div>
+          <div class="comp-name">VFD Drive</div>
+          <div class="comp-val" id="cv-vfd">-- Hz</div>
+          <span class="comp-badge badge-ok">RUNNING</span>
+        </div>
+        <div class="comp-item" id="comp-pump">
+          <div class="comp-dot" style="background:var(--blue)"></div>
+          <div class="comp-name">Submersible Pump</div>
+          <div class="comp-val" id="cv-pump">-- m³/h</div>
+          <span class="comp-badge badge-ok">RUNNING</span>
+        </div>
+        <div class="comp-item" id="comp-treat">
+          <div class="comp-dot" style="background:var(--teal)"></div>
+          <div class="comp-name">Treatment Pond</div>
+          <div class="comp-val" id="cv-treat">-- m³</div>
+          <span class="comp-badge badge-ok">NORMAL</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Flow chart + Controls + Donut -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><div class="card-title-dot" style="background:var(--blue)"></div>24h power flow</div>
+      <canvas id="flow-canvas"></canvas>
+      <!-- Donut -->
+      <div style="margin-top:18px;" class="donut-wrap">
+        <canvas id="donut-canvas" width="100" height="100"></canvas>
+        <div class="donut-legend">
+          <div class="dl-item"><div class="dl-dot" style="background:var(--green)"></div>Self-consumed <span class="dl-val" id="dl-self">0%</span></div>
+          <div class="dl-item"><div class="dl-dot" style="background:var(--amber)"></div>Battery stored <span class="dl-val" id="dl-batt">0%</span></div>
+          <div class="dl-item"><div class="dl-dot" style="background:var(--red)"></div>Wasted/export <span class="dl-val" id="dl-waste">0%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div class="card">
+        <div class="card-title"><div class="card-title-dot" style="background:var(--amber)"></div>System controls</div>
+        <div class="controls">
+          <div class="ctrl-group">
+            <div class="ctrl-label">Time of day <span id="sl-time-lbl">12:00</span></div>
+            <input type="range" min="0" max="1439" step="1" value="720" id="sl-time">
+          </div>
+          <div class="ctrl-group">
+            <div class="ctrl-label">Panel capacity (kWp) <span id="sl-panels-lbl">240</span></div>
+            <input type="range" min="50" max="400" step="10" value="240" id="sl-panels">
+          </div>
+          <div class="ctrl-group">
+            <div class="ctrl-label">Battery capacity (kWh) <span id="sl-bess-lbl">100</span></div>
+            <input type="range" min="0" max="300" step="10" value="100" id="sl-bess">
+          </div>
+          <div class="ctrl-group">
+            <div class="ctrl-label">Pump target (m³/h) <span id="sl-pump-lbl">500</span></div>
+            <input type="range" min="100" max="1000" step="50" value="500" id="sl-pump">
+          </div>
+          <div class="toggle-row">
+            <button class="toggle-btn on" id="btn-solar-on">Solar ON</button>
+            <button class="toggle-btn on" id="btn-pump-on">Pump ON</button>
+            <button class="toggle-btn on" id="btn-bess-on">BESS ON</button>
+            <button class="toggle-btn" id="btn-auto">Auto mode</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><div class="card-title-dot" style="background:var(--red)"></div>Alarms & status</div>
+        <div class="alarm-list" id="alarm-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Event log -->
+  <div class="card">
+    <div class="card-title"><div class="card-title-dot" style="background:var(--teal)"></div>Event log</div>
+    <div class="log-list" id="log-list"></div>
+  </div>
+
+</main>
+</div>
+
+<script>
+const state = {
+  timeMin:   720,
+  panelKWp:  240,
+  bessKWh:   100,
+  pumpTarget:500,
+  solarOn:   true,
+  pumpOn:    true,
+  bessOn:    true,
+  autoMode:  false,
+  bessCharge:65,
+  waterTotal:0,
+  pitLevel:  42,
+  t:         0,
+  logItems:  [],
+};
+
+// ── Solar curve (fraction of peak, by hour) ───────────
+const SOLAR_CURVE = [0,0,0,0,0.01,0.04,0.12,0.28,0.50,0.70,0.85,0.95,1.0,0.97,0.88,0.72,0.50,0.28,0.10,0.03,0.01,0,0,0];
+
+function getSolar(minOfDay, kWp) {
+  const h = minOfDay / 60;
+  const hi = Math.floor(h), lo = h - hi;
+  const a = SOLAR_CURVE[hi % 24] || 0, b = SOLAR_CURVE[(hi+1) % 24] || 0;
+  return (a + (b-a)*lo) * kWp * 0.88 * (state.solarOn ? 1 : 0);
+}
+
+// ── Format helpers ─────────────────────────────────────
+function fmt(n, dec=0) { return n.toFixed(dec); }
+function fmtTime(min) {
+  const h = Math.floor(min/60) % 24, m = min % 60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+}
+
+// ── Log ────────────────────────────────────────────────
+const logMessages = [
+  {type:'ok',   msg:'MPPT sync complete — tracking 99.2%'},
+  {type:'info', msg:'Battery charge cycle initiated'},
+  {type:'ok',   msg:'Pump #1 flow rate nominal'},
+  {type:'info', msg:'Solar irradiance: 850 W/m²'},
+  {type:'ok',   msg:'Treatment pond pH: 7.2 — normal'},
+  {type:'warn', msg:'Minor dust detected on panels — efficiency -3%'},
+  {type:'ok',   msg:'VFD soft-start complete'},
+  {type:'info', msg:'Water level sensor calibrated'},
+  {type:'ok',   msg:'SCADA data sync: 5s interval'},
+  {type:'info', msg:'Groundwater inflow: 18 m³/h'},
+];
+let logPtr = 0;
+function addLog(type, msg) {
+  const time = fmtTime(state.timeMin);
+  state.logItems.unshift({type, msg, time});
+  if(state.logItems.length > 12) state.logItems.pop();
+  renderLog();
+}
+function renderLog() {
+  const el = document.getElementById('log-list');
+  el.innerHTML = state.logItems.map(l =>
+    `<div class="log-item ${l.type}">
+      <div class="log-dot"></div>
+      <span class="log-time">${l.time}</span>
+      <span class="log-msg">${l.msg}</span>
+    </div>`
+  ).join('');
+}
+
+// ── Alarms ────────────────────────────────────────────
+function updateAlarms(solar, pump, bessCharge, pit) {
+  const alarms = [];
+  if(pit > 65) alarms.push({cls:'crit',  msg:`Pit water level critical: ${fmt(pit)}%`});
+  else if(pit > 50) alarms.push({cls:'alarm-item', msg:`Pit level elevated: ${fmt(pit)}%`});
+  else           alarms.push({cls:'ok',   msg:`Pit level normal: ${fmt(pit)}%`});
+  if(bessCharge < 15) alarms.push({cls:'crit', msg:`Battery low: ${fmt(bessCharge,1)}% SoC`});
+  else               alarms.push({cls:'ok',  msg:`Battery healthy: ${fmt(bessCharge,1)}% SoC`});
+  if(!state.solarOn) alarms.push({cls:'alarm-item', msg:'Solar array offline — manual override'});
+  if(!state.pumpOn)  alarms.push({cls:'crit',       msg:'Pump offline — pit accumulating water!'});
+  else               alarms.push({cls:'ok',  msg:'Pump running within parameters'});
+
+  document.getElementById('alarm-list').innerHTML = alarms.map(a =>
+    `<div class="alarm-item ${a.cls}">${a.msg}</div>`
+  ).join('');
+}
+
+// ── Donut chart ────────────────────────────────────────
+function drawDonut(self, stored, waste) {
+  const cv = document.getElementById('donut-canvas');
+  const ctx = cv.getContext('2d');
+  const cx = 50, cy = 50, r = 38, lw = 12;
+  ctx.clearRect(0,0,100,100);
+  const segs = [
+    { val: self,   color: '#22d18a' },
+    { val: stored, color: '#f5a623' },
+    { val: waste,  color: '#ff4d4d' },
+  ];
+  let start = -Math.PI/2;
+  segs.forEach(s => {
+    const sweep = (s.val/100) * 2 * Math.PI;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, start, start+sweep);
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = s.color;
+    ctx.stroke();
+    start += sweep;
+  });
+  ctx.beginPath();
+  ctx.arc(cx,cy,r-lw/2-1,0,Math.PI*2);
+  ctx.fillStyle = '#111d30';
+  ctx.fill();
+}
+
+// ── Flow line chart ────────────────────────────────────
+const flowHistory = { solar:[], pump:[], batt:[] };
+const MAX_HIS = 60;
+function addHistory(solar, pump, batt) {
+  ['solar','pump','batt'].forEach(k => {
+    flowHistory[k].push({ solar, pump, batt }[k]);
+    if(flowHistory[k].length > MAX_HIS) flowHistory[k].shift();
+  });
+  drawFlow();
+}
+function drawFlow() {
+  const cv = document.getElementById('flow-canvas');
+  const W = cv.parentElement.offsetWidth - 40;
+  cv.width = W; cv.height = 180;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0,0,W,180);
+
+  function drawLine(data, color, maxVal) {
+    if(!data.length) return;
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.lineJoin = 'round';
+    data.forEach((v,i) => {
+      const x = (i/(MAX_HIS-1))*W;
+      const y = 170 - (v/maxVal)*155;
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    // fill
+    ctx.lineTo((data.length-1)/(MAX_HIS-1)*W, 170);
+    ctx.lineTo(0,170);
+    ctx.closePath();
+    ctx.fillStyle = color.replace(')',',0.08)').replace('rgb','rgba').replace('#','');
+    ctx.globalAlpha = 0.15;
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // Grid lines
+  [0,0.25,0.5,0.75,1].forEach(f => {
+    const y = 170 - f*155;
+    ctx.beginPath(); ctx.strokeStyle='#1e3050'; ctx.lineWidth=0.5;
+    ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  });
+
+  const maxS = Math.max(state.panelKWp, 1);
+  drawLine(flowHistory.solar, '#f5a623', maxS);
+  drawLine(flowHistory.pump,  '#3b9eff', maxS);
+  drawLine(flowHistory.batt,  '#22d18a', 100);
+}
+
+// ── 2D Scene schematic ─────────────────────────────────
+function drawScene(solar, pump, bessCharge, pitLevel) {
+  const cv = document.getElementById('scene-canvas');
+  const W = cv.parentElement.offsetWidth - 40;
+  cv.width = W; cv.height = 320;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0,0,W,320);
+
+  const sky = state.timeMin > 360 && state.timeMin < 1080 ? '#0d2244' : '#04080f';
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,180);
+  ctx.fillStyle = '#1a3a1a'; ctx.fillRect(0,180,W,140);
+
+  // Sun / Moon
+  if(state.timeMin > 320 && state.timeMin < 1120) {
+    const sunAngle = ((state.timeMin-320)/(1120-320)) * Math.PI;
+    const sx = W*0.1 + (W*0.8)*((state.timeMin-320)/(800));
+    const sy = 160 - Math.sin(sunAngle)*130;
+    const brightness = Math.min(1, solar / (state.panelKWp * 0.88));
+    ctx.beginPath(); ctx.arc(sx, sy, 18, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,${160+Math.round(brightness*95)},40,${0.5+brightness*0.5})`;
+    ctx.fill();
+    // rays
+    for(let i=0;i<8;i++){
+      const ra = i*Math.PI/4;
+      ctx.beginPath();
+      ctx.moveTo(sx+Math.cos(ra)*22, sy+Math.sin(ra)*22);
+      ctx.lineTo(sx+Math.cos(ra)*30, sy+Math.sin(ra)*30);
+      ctx.strokeStyle=`rgba(255,200,60,${brightness*0.6})`;
+      ctx.lineWidth=1.5; ctx.stroke();
+    }
+  } else {
+    ctx.beginPath(); ctx.arc(W-40, 30, 12, 0, Math.PI*2);
+    ctx.fillStyle='#c8d8f0'; ctx.fill();
+  }
+
+  // Terrain
+  ctx.fillStyle='#2a4a2a';
+  ctx.beginPath(); ctx.moveTo(0,200); ctx.lineTo(W*0.3,160); ctx.lineTo(W*0.5,185); ctx.lineTo(W,170); ctx.lineTo(W,320); ctx.lineTo(0,320); ctx.closePath(); ctx.fill();
+
+  // Solar panels (left hill)
+  const panelCount = Math.min(6, Math.round(state.panelKWp/40));
+  for(let i=0;i<panelCount;i++){
+    const px = 18+i*32, py = 155-i*4;
+    const glow = solar/state.panelKWp;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-0.35);
+    ctx.fillStyle='#1a2855';
+    ctx.fillRect(-12,-8,24,14);
+    ctx.fillStyle=`rgba(30,120,255,${0.3+glow*0.5})`;
+    ctx.fillRect(-10,-6,9,10);
+    ctx.fillRect(1,-6,9,10);
+    ctx.strokeStyle=`rgba(100,160,255,${glow*0.8})`;
+    ctx.lineWidth=0.5;
+    ctx.strokeRect(-12,-8,24,14);
+    ctx.restore();
+  }
+  // Panel label
+  ctx.fillStyle='#f5a623'; ctx.font='10px Space Mono, monospace';
+  ctx.fillText(`Solar: ${fmt(solar,0)} kW`, 12, 228);
+
+  // Wiring (amber dashed line)
+  ctx.setLineDash([4,3]);
+  ctx.strokeStyle=`rgba(245,166,35,${solar>5?0.7:0.2})`; ctx.lineWidth=1.5;
+  ctx.beginPath();
+  ctx.moveTo(80,175); ctx.lineTo(130,175); ctx.lineTo(130,210); ctx.lineTo(180,210);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // BESS cabinet (mid)
+  const bessH = 50;
+  ctx.fillStyle='#1a2e1a'; ctx.strokeStyle='#2a5a2a'; ctx.lineWidth=1;
+  ctx.fillRect(120,195,30,bessH);
+  ctx.strokeRect(120,195,30,bessH);
+  // Charge bar
+  const chargeH = (bessCharge/100)*(bessH-8);
+  ctx.fillStyle=bessCharge>50?'#22d18a':bessCharge>25?'#f5a623':'#ff4d4d';
+  ctx.fillRect(123, 195+bessH-4-chargeH, 24, chargeH);
+  ctx.fillStyle='#6a85a8'; ctx.font='9px Space Mono, monospace';
+  ctx.fillText('BESS', 122, 258);
+  ctx.fillText(fmt(bessCharge,0)+'%', 122, 268);
+
+  // Inverter box
+  ctx.fillStyle='#1a1a2e'; ctx.strokeStyle='#2a2a5a'; ctx.lineWidth=1;
+  ctx.fillRect(168,198,28,40); ctx.strokeRect(168,198,28,40);
+  ctx.fillStyle='#3b9eff'; ctx.font='9px Space Mono, monospace';
+  ctx.fillText('INV', 172, 225);
+  // LED blink
+  ctx.beginPath(); ctx.arc(182,208,3,0,Math.PI*2);
+  ctx.fillStyle = solar > 5 ? '#22d18a' : '#666'; ctx.fill();
+
+  // Pit (center-right)
+  const pitX = W*0.52, pitW = 160, pitMaxH = 80;
+  // Pit walls (trapezoid)
+  ctx.fillStyle='#4a3a2e';
+  ctx.beginPath();
+  ctx.moveTo(pitX-20, 200);
+  ctx.lineTo(pitX, 290);
+  ctx.lineTo(pitX+pitW, 290);
+  ctx.lineTo(pitX+pitW+20, 200);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='#6a5a4e'; ctx.lineWidth=1; ctx.stroke();
+
+  // Water in pit
+  const wH = (pitLevel/100) * (pitMaxH-10);
+  const wY = 290 - wH;
+  const alpha = 0.3 + (pitLevel/100)*0.4;
+  ctx.fillStyle=`rgba(26,90,180,${alpha})`;
+  ctx.beginPath();
+  ctx.moveTo(pitX+4, wY);
+  ctx.lineTo(pitX+pitW-4, wY);
+  ctx.lineTo(pitX+pitW, 290);
+  ctx.lineTo(pitX, 290);
+  ctx.closePath(); ctx.fill();
+
+  // Water shimmer animation
+  const shimX = pitX + 20 + (state.t*30)%(pitW-40);
+  ctx.strokeStyle='rgba(100,180,255,0.3)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(shimX, wY+5); ctx.lineTo(shimX+20,wY+5); ctx.stroke();
+
+  ctx.fillStyle='#6a85a8'; ctx.font='9px Space Mono, monospace';
+  ctx.fillText(`Pit: ${fmt(pitLevel,0)}%`, pitX+4, 308);
+
+  // Pump in pit
+  if(state.pumpOn) {
+    ctx.beginPath(); ctx.arc(pitX+pitW/2, 280, 8, 0, Math.PI*2);
+    ctx.fillStyle='#3b9eff'; ctx.fill();
+    ctx.strokeStyle='#7ec8ff'; ctx.lineWidth=1; ctx.stroke();
+    // Pump vibration dots
+    for(let i=0;i<3;i++){
+      const d=(state.t*4+i*1.1)%(Math.PI*2);
+      ctx.beginPath(); ctx.arc(pitX+pitW/2+Math.cos(d)*12, 280+Math.sin(d)*6, 2, 0, Math.PI*2);
+      ctx.fillStyle='rgba(59,158,255,0.4)'; ctx.fill();
+    }
+  }
+
+  // Discharge pipe + flow particles
+  const pipeStart = {x: pitX+pitW/2, y: 270};
+  const pipeEnd   = {x: W-60, y: 220};
+  ctx.strokeStyle='#446688'; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.moveTo(pipeStart.x, pipeStart.y); ctx.lineTo(pipeStart.x, 240); ctx.lineTo(pipeEnd.x, 240); ctx.lineTo(pipeEnd.x, pipeEnd.y); ctx.stroke();
+
+  // Flow particles along pipe
+  if(state.pumpOn && pump > 10) {
+    const nP = Math.round(pump/60);
+    for(let i=0;i<nP;i++){
+      const t2 = ((state.t*0.4 + i/nP))%1;
+      let px2, py2;
+      if(t2<0.3){ px2=pipeStart.x; py2=pipeStart.y-t2/0.3*30; }
+      else if(t2<0.65){ px2=pipeStart.x+(t2-0.3)/0.35*(pipeEnd.x-pipeStart.x); py2=240; }
+      else{ px2=pipeEnd.x; py2=240-(t2-0.65)/0.35*20; }
+      ctx.beginPath(); ctx.arc(px2,py2,2,0,Math.PI*2);
+      ctx.fillStyle=`rgba(100,200,255,0.8)`; ctx.fill();
+    }
+  }
+
+  // Settling pond (far right)
+  ctx.fillStyle='#0d2a1a'; ctx.strokeStyle='#1a5a3a'; ctx.lineWidth=1;
+  ctx.fillRect(W-80, 210, 65, 50); ctx.strokeRect(W-80, 210, 65, 50);
+  const pondFill = Math.min(48, pump/state.pumpTarget*48);
+  ctx.fillStyle='rgba(29,158,117,0.6)';
+  ctx.fillRect(W-78, 210+50-pondFill-2, 61, pondFill);
+  ctx.fillStyle='#1d9e75'; ctx.font='9px Space Mono, monospace';
+  ctx.fillText('Pond', W-75, 272);
+  ctx.fillText(fmt(pump*0.04,0)+'m³', W-75,282);
+
+  // Labels
+  ctx.fillStyle='rgba(10,22,40,0.75)';
+  ctx.fillRect(pitX+20, 190, 80, 16);
+  ctx.fillStyle='#f5a623'; ctx.font='9px Space Mono, monospace';
+  ctx.fillText(`Flow: ${fmt(pump,0)} m³/h`, pitX+23, 201);
+}
+
+// ── Main update ────────────────────────────────────────
+let lastLog = 0;
+function update(dt) {
+  state.t += dt;
+
+  const solar  = getSolar(state.timeMin, state.panelKWp);
+  const pumpPow = state.pumpOn ? Math.min(solar + (state.bessCharge/100)*50, state.pumpTarget*0.3) * (state.pumpOn?1:0) : 0;
+  const pump   = state.pumpOn ? Math.min(state.pumpTarget, solar/state.panelKWp * state.pumpTarget * 0.9 + (state.bessCharge>20?80:0)) : 0;
+
+  // Battery dynamics
+  const surplus = solar - pumpPow;
+  if(state.bessOn) {
+    if(surplus > 5)  state.bessCharge = Math.min(100, state.bessCharge + dt * (surplus/state.bessKWh)*50);
+    else             state.bessCharge = Math.max(0,   state.bessCharge - dt * 0.3);
+  }
+
+  // Pit level
+  const inflow = 18; // m³/h groundwater
+  if(state.pumpOn) state.pitLevel = Math.max(5, state.pitLevel + (inflow - pump)*dt/60/100*10);
+  else             state.pitLevel = Math.min(95, state.pitLevel + inflow*dt/60/100*10);
+
+  // Water total
+  state.waterTotal += pump * dt/3600;
+
+  // Energy split for donut
+  const selfPct = solar > 0 ? Math.round(Math.min(100, (pumpPow/solar)*100)) : 0;
+  const storePct = solar > 0 ? Math.round(Math.min(100-selfPct, surplus>0?(surplus/solar)*100:0)) : 0;
+  const wastePct = 100-selfPct-storePct;
+
+  // Efficiency
+  const eff = solar > 0 ? Math.round((pumpPow/solar)*100) : 0;
+  const co2 = state.waterTotal * 0.12;
+
+  // Update KPIs
+  document.getElementById('k-solar').textContent  = fmt(solar,0)+' kW';
+  document.getElementById('k-flow').textContent   = fmt(pump,0)+' m³/h';
+  document.getElementById('k-batt').textContent   = fmt(state.bessCharge,0)+'%';
+  document.getElementById('k-water').textContent  = fmt(state.waterTotal,0)+' m³';
+  document.getElementById('k-pit').textContent    = fmt(state.pitLevel,0)+'%';
+  document.getElementById('hdr-eff').textContent  = eff+'%';
+  document.getElementById('hdr-co2').textContent  = fmt(co2,1)+' kg';
+
+  const pitTrend = document.getElementById('k-pit-t');
+  if(state.pumpOn && pump > inflow) { pitTrend.textContent='▼ falling'; pitTrend.className='kpi-trend up'; }
+  else { pitTrend.textContent='▲ rising'; pitTrend.className='kpi-trend down'; }
+
+  // Component values
+  document.getElementById('cv-solar').textContent = fmt(solar,0)+' kW';
+  document.getElementById('cv-mppt').textContent  = eff+'%';
+  document.getElementById('cv-bess').textContent  = fmt(state.bessCharge/100*state.bessKWh,0)+' kWh';
+  document.getElementById('cv-vfd').textContent   = fmt(pump/state.pumpTarget*50,0)+' Hz';
+  document.getElementById('cv-pump').textContent  = fmt(pump,0)+' m³/h';
+  document.getElementById('cv-treat').textContent = fmt(pump*0.04,0)+' m³';
+
+  const bBadge = document.getElementById('badge-bess');
+  bBadge.textContent = surplus>5?'CHARGING':(surplus<-5?'DISCHARGING':'IDLE');
+  bBadge.className = surplus>5?'comp-badge badge-ok':(surplus<-5?'comp-badge badge-warn':'comp-badge badge-off');
+
+  // Donut
+  drawDonut(selfPct, storePct, wastePct);
+  document.getElementById('dl-self').textContent  = selfPct+'%';
+  document.getElementById('dl-batt').textContent  = storePct+'%';
+  document.getElementById('dl-waste').textContent = wastePct+'%';
+
+  // History
+  addHistory(solar, pump * state.panelKWp/state.pumpTarget, state.bessCharge);
+
+  // Scene
+  drawScene(solar, pump, state.bessCharge, state.pitLevel);
+
+  // Alarms
+  updateAlarms(solar, pump, state.bessCharge, state.pitLevel);
+
+  // Periodic log
+  lastLog += dt;
+  if(lastLog > 4) {
+    lastLog = 0;
+    const l = logMessages[logPtr % logMessages.length]; logPtr++;
+    addLog(l.type, l.msg);
+  }
+}
+
+// ── Auto time advance ──────────────────────────────────
+let autoTime = true;
+let lastTs = null;
+function loop(ts) {
+  if(!lastTs) lastTs=ts;
+  const dt = Math.min((ts-lastTs)/1000, 0.1);
+  lastTs = ts;
+
+  if(autoTime) {
+    state.timeMin = (state.timeMin + 0.5) % 1440;
+    document.getElementById('sl-time').value = state.timeMin;
+    document.getElementById('sl-time-lbl').textContent = fmtTime(state.timeMin);
+  }
+
+  update(dt);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ── Control bindings ───────────────────────────────────
+document.getElementById('sl-time').addEventListener('input', e => {
+  state.timeMin = +e.target.value;
+  autoTime = false;
+  document.getElementById('sl-time-lbl').textContent = fmtTime(state.timeMin);
+});
+document.getElementById('sl-panels').addEventListener('input', e => {
+  state.panelKWp = +e.target.value;
+  document.getElementById('sl-panels-lbl').textContent = e.target.value;
+});
+document.getElementById('sl-bess').addEventListener('input', e => {
+  state.bessKWh = +e.target.value;
+  document.getElementById('sl-bess-lbl').textContent = e.target.value;
+});
+document.getElementById('sl-pump').addEventListener('input', e => {
+  state.pumpTarget = +e.target.value;
+  document.getElementById('sl-pump-lbl').textContent = e.target.value;
+});
+
+function toggle(btnId, stateKey) {
+  const btn = document.getElementById(btnId);
+  state[stateKey] = !state[stateKey];
+  btn.classList.toggle('on', state[stateKey]);
+  addLog(state[stateKey]?'ok':'warn', `${btnId.replace('btn-','').toUpperCase()} ${state[stateKey]?'enabled':'disabled'}`);
+}
+document.getElementById('btn-solar-on').addEventListener('click', ()=>toggle('btn-solar-on','solarOn'));
+document.getElementById('btn-pump-on').addEventListener('click',  ()=>toggle('btn-pump-on','pumpOn'));
+document.getElementById('btn-bess-on').addEventListener('click',  ()=>toggle('btn-bess-on','bessOn'));
+document.getElementById('btn-auto').addEventListener('click', ()=>{
+  autoTime = !autoTime;
+  document.getElementById('btn-auto').classList.toggle('on', autoTime);
+  addLog('info', 'Auto time mode '+(autoTime?'enabled':'disabled'));
+});
+
+// Nav items
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(e=>e.classList.remove('active'));
+    el.classList.add('active');
+  });
+});
+
+// Seed initial log entries
+['ok','info','ok','info'].forEach((t,i) => {
+  setTimeout(()=>addLog(t, logMessages[i].msg), i*100);
+});
+</script>
+</body>
+</html>
